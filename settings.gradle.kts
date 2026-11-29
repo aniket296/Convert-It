@@ -29,3 +29,6 @@ include(":ui:convertit-ui-shell")
 // Packaging, Dependency DAG Resolver & Installer Bootstrapper (Phase Impl-5)
 include(":packaging:convertit-packaging-resolver")
 include(":packaging:convertit-installer-bootstrapper")
+
+// Shared Processing Engines & Practical MVP Modules — BASIC Profile (Phase Impl-6)
+include(":modules:convertit-modules-basic")
