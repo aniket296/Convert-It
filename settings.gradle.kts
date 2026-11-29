@@ -35,3 +35,6 @@ include(":modules:convertit-modules-basic")
 
 // Expanded Productivity Shared Engines & Modules — PRO Profile (Phase Impl-7)
 include(":modules:convertit-modules-pro")
+
+// Advanced Developer, Binary, Database & Disk Image Modules — MASTER Part 1 (Phase Impl-8)
+include(":modules:convertit-modules-master-dev")
