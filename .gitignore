@@ -1,0 +1,47 @@
+# Gradle & Build Outputs
+.gradle/
+build/
+out/
+target/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Java & Runtime Artifacts
+*.class
+*.jar
+*.war
+*.ear
+*.jmod
+*.msi
+*.exe
+*.citmod
+hs_err_pid*
+replay_pid*
+
+# IDE & Editor Directories
+.idea/
+*.iml
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.classpath
+.project
+.settings/
+
+# OS & Temporary Files
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.tmp
+*.temp
+*.bak
+*.swp
+*~
+
+# Local Test Staging & Keys
+*.pem
+*.key
+*.p12
+*.jks
+local.properties

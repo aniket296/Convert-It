@@ -1,0 +1,31 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        mavenCentral()
+    }
+}
+
+rootProject.name = "convert-it"
+
+// Layer 2/4 Core SDK & Testing Harness (Phase Impl-1 & Impl-4)
+include(":sdk:convertit-sdk-api")
+include(":sdk:convertit-module-sdk-test")
+
+// Layer 2 Core Orchestration & Security Services (Phase Impl-3 & Impl-4)
+include(":core:convertit-core-security")
+include(":core:convertit-core-services")
+include(":core:convertit-worker-host")
+
+// Layer 1 JavaFX 21 Presentation Shell (Phase Impl-2)
+include(":ui:convertit-ui-shell")
+
+// Packaging, Dependency DAG Resolver & Installer Bootstrapper (Phase Impl-5)
+include(":packaging:convertit-packaging-resolver")
+include(":packaging:convertit-installer-bootstrapper")

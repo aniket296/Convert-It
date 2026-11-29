@@ -1,0 +1,42 @@
+[versions]
+java = "21"
+javafx = "21.0.5"
+atlantafx = "2.0.1"
+ikonli = "12.3.1"
+jackson = "2.18.1"
+bouncycastle = "1.79"
+pdfbox = "3.0.3"
+poi = "5.3.0"
+commons-compress = "1.27.1"
+sqlite-jdbc = "3.47.0.0"
+junit = "5.11.3"
+assertj = "3.26.3"
+jqwik = "1.9.1"
+testfx = "4.0.18"
+
+[libraries]
+# Core Serialization & Cryptography
+jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson" }
+jackson-datatype-jsr310 = { module = "com.fasterxml.jackson.datatype:jackson-datatype-jsr310", version.ref = "jackson" }
+bouncycastle-provider = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+
+# UI & Themes (UDP-001 Adopted Default: AtlantaFX + Ikonli)
+atlantafx-base = { module = "io.github.mkpaz:atlantafx-base", version.ref = "atlantafx" }
+ikonli-javafx = { module = "org.kordamp.ikonli:ikonli-javafx", version.ref = "ikonli" }
+ikonli-feather = { module = "org.kordamp.ikonli:ikonli-feather-pack", version.ref = "ikonli" }
+
+# Shared Engine Foundations
+pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
+pdfbox-preflight = { module = "org.apache.pdfbox:preflight", version.ref = "pdfbox" }
+poi-core = { module = "org.apache.poi:poi", version.ref = "poi" }
+poi-ooxml = { module = "org.apache.poi:poi-ooxml", version.ref = "poi" }
+commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }
+sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
+
+# Testing & QA
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
+assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
+jqwik = { module = "net.jqwik:jqwik", version.ref = "jqwik" }
+testfx-core = { module = "org.testfx:testfx-core", version.ref = "testfx" }
+testfx-junit5 = { module = "org.testfx:testfx-junit5", version.ref = "testfx" }
