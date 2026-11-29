@@ -32,3 +32,6 @@ include(":packaging:convertit-installer-bootstrapper")
 
 // Shared Processing Engines & Practical MVP Modules — BASIC Profile (Phase Impl-6)
 include(":modules:convertit-modules-basic")
+
+// Expanded Productivity Shared Engines & Modules — PRO Profile (Phase Impl-7)
+include(":modules:convertit-modules-pro")
