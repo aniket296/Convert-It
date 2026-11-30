@@ -1,4 +1,4 @@
-﻿# Convert It v1.0.0 — Desktop Workbench & Release Gate Launcher
+# Convert It v1.0.0 — Desktop Workbench & Release Gate Launcher
 $ErrorActionPreference = "Stop"
 $env:CLASSPATH = ""
 $r = Split-Path -Parent $MyInvocation.MyCommand.Path
