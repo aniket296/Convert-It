@@ -13,6 +13,7 @@ target/
 *.jmod
 *.msi
 *.exe
+!ConvertIt.exe
 *.citmod
 hs_err_pid*
 replay_pid*
