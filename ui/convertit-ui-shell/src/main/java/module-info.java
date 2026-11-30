@@ -10,6 +10,13 @@
 module org.convertit.ui.shell {
     requires transitive org.convertit.sdk.api;
     requires transitive java.desktop;
+    requires transitive org.convertit.core.services;
+    requires org.convertit.packaging.resolver;
+    requires org.convertit.packaging.installer;
+    requires org.convertit.modules.basic;
+    requires org.convertit.modules.pro;
+    requires org.convertit.modules.master.dev;
+    requires org.convertit.modules.master.specialist;
 
     exports org.convertit.ui.shell;
     exports org.convertit.ui.shell.catalogue;
