@@ -9,7 +9,7 @@
  */
 module org.convertit.ui.shell {
     requires transitive org.convertit.sdk.api;
-    requires java.desktop;
+    requires transitive java.desktop;
 
     exports org.convertit.ui.shell;
     exports org.convertit.ui.shell.catalogue;
