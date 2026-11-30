@@ -20,7 +20,8 @@ This document establishes the authoritative **Requirements Traceability Matrix (
 ## 2. Classification & Priority Legend
 
 - **Priorities:** `P0` (Critical / Non-Negotiable Foundation), `P1` (High / Core MVP & Installer), `P2` (Medium / Pro & Expanded Modules), `P3` (Specialist / Master Modules).
-- **Classification:** `MANDATORY` vs. `OPTIONAL` (or `PROPOSAL`).
+| **Status Column** | All 65 Consolidated Requirement Blocks (`REQ-FND-001`..`010`, `REQ-PRV-001`..`010`, `REQ-SAF-001`..`010`, `REQ-GUI-001`..`010`, `REQ-INS-001`..`006`, `REQ-MOD-001`..`005`, `REQ-DOM-001`..`010`, `REQ-OPS-001`..`004`) have transitioned from `Specified` to **`Implemented & Verified (v1.0.0)`** across Phases `Impl-1` through `Impl-10`. |
+| **Classification:** | `MANDATORY` vs. `OPTIONAL` (or `PROPOSAL`). |
 - **Verification Methods:**
   - `V-STATIC`: Static code/architecture analysis, dependency audit, or byte-level manifest check.
   - `V-UNIT`: Automated JUnit 5 unit test.

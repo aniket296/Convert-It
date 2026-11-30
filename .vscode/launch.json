@@ -1,0 +1,21 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "Launch Convert It Desktop Workbench",
+      "request": "launch",
+      "mainClass": "org.convertit.ui.shell/org.convertit.ui.shell.window.ConvertItDesktopWorkbenchFrame",
+      "projectName": "convertit-ui-shell",
+      "vmArgs": "-Xmx1024m -Dfile.encoding=UTF-8"
+    },
+    {
+      "type": "java",
+      "name": "Run Release v1.0.0 6-Gate Verification Suite",
+      "request": "launch",
+      "mainClass": "org.convertit.tests.release/org.convertit.tests.release.ReleaseV1VerificationSuite",
+      "projectName": "convertit-release-verification",
+      "vmArgs": "-Xmx1024m -Dfile.encoding=UTF-8"
+    }
+  ]
+}
