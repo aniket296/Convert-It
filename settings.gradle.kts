@@ -38,3 +38,6 @@ include(":modules:convertit-modules-pro")
 
 // Advanced Developer, Binary, Database & Disk Image Modules — MASTER Part 1 (Phase Impl-8)
 include(":modules:convertit-modules-master-dev")
+
+// Specialist CAD, GIS, 3D, Scientific, Recovery & Beta Modules — MASTER Part 2 (Phase Impl-9)
+include(":modules:convertit-modules-master-specialist")
