@@ -1,52 +1,57 @@
-# Convert It — Offline-First Windows Document Toolkit & Universal File Extractor
+# Convert It — Offline-First Windows Document Toolkit & Universal File Extractor (v1.0.0)
 
-**Status:** Complete Architecture & Technical Specification Baseline (Pre-Implementation Ready)  
-**License:** Apache License 2.0  
-**Target Platform:** Windows 10 (22H2+) / Windows 11 (x64 Tier-1 Mandatory; ARM64 Tier-2 Supported; 32-bit x86 Formally Unsupported)  
-**Technology Stack:** Java 21 LTS, JavaFX 21+, Gradle 8.x (Kotlin DSL), `jlink` / `jpackage` custom minimal runtime  
+**Status:** Release v1.0.0 Baseline Implemented & Verified (`Docs 00–13` + `Phases Impl-1 through Impl-10` Complete)  
+**License:** Apache License 2.0 ([`LICENSE`](LICENSE), [`NOTICE`](NOTICE))  
+**Target Platform:** Windows 10 (22H2+) / Windows 11 (`win-x64` Tier-1 Mandatory; `win-arm64` Tier-2 Supported; 32-bit `win-x86` Formally Unsupported)  
+**Technology Stack:** Java 21 LTS (JPMS Modules, Virtual Threads, Records, Sealed Hierarchies), JavaFX 21+, Gradle 8.x (Kotlin DSL), `jlink` / `jpackage` custom minimal runtime  
 
 ---
 
-## 1. Product Vision
+## 1. Product Overview
 
 **Convert It** is an offline-first Windows desktop application combining:
-- An iLovePDF-like document and PDF toolkit
-- A universal file extractor and archive workbench
-- A universal file converter with a realistic, testable 6-tier format support matrix (`FULL`, `LIMITED`, `READ_ONLY`, `PARTIAL_RECOVERY`, `EXPERIMENTAL`, `UNSUPPORTED`)
-- Data extraction, structured transformation, and deterministic AI-ready output generation (`TXT`, `CSV`, `JSON`, `JSONL`, `Markdown`, `XML`, `YAML`, `HTML`)
-- Image, audio, video, classical offline OCR, developer tools, static binary/executable inspection, database analysis, CAD/GIS/3D, scientific/medical (DICOM PHI anonymization), cryptographic, and visual DAG workflow automation tools
-
-All extensible through independently installable, Ed25519-signed module packages (`.citmod` ZIP format) and shared core processing engines.
+- An iLovePDF-like document and PDF toolkit (Merge, Split, Watermark, True Content Redaction, XMP/JS Sanitizer, Markdown/HTML/Text Export)
+- A universal file extractor and archive workbench (`ZIP`, `7Z`, `TAR`, `GZ`, `XZ`, `ZSTD`, `RAR` extract-only, `ISO` 9660, `CAB`, `WIM`, `VHD`)
+- A universal file converter governed by a strict 6-tier `SupportLevel` standard (`FULL`, `LIMITED`, `READ_ONLY`, `PARTIAL_RECOVERY`, `EXPERIMENTAL`, `UNSUPPORTED`)
+- Data extraction, structured transformation, and deterministic AI-ready corpus generation (`TXT`, `CSV`, `TSV`, `JSON`, `JSONL`, `Markdown`, `XML`, `YAML`, `TOML`, `HTML`)
+- Image conversion/EXIF sanitization, audio/video container remuxing, offline classical Tesseract OCR, static executable inspection (`PE`/`ELF`/`.class`), 50 GB+ seekable Hex Viewer, read-only `SQLite` database inspection, 3D mesh (`STL`/`OBJ`) & 2D `DXF`, `GeoJSON`/`KML`/`GPX`/`WKT`, `DICOM` PS3.15 Patient PHI Anonymizer, signature file carver, `SHA-256`/`SHA-512`/`SHA3-256`/`CRC32` manifests, `AES-256-GCM` `.citvault` encryption, and `.citflow` visual DAG workflows.
 
 ---
 
-## 2. Non-Negotiable Architecture Pillars
+## 2. Repository Modules (`Impl-1` through `Impl-10`)
 
-1. **Offline-First & Strict Privacy (`REQ-PRV-001` – `REQ-PRV-007`):** All normal file processing runs 100% locally without an internet connection. Zero telemetry, zero analytics, zero external file uploads, and zero built-in or cloud AI models.
-2. **Zero Persistent Operation History (`REQ-PRV-008` – `REQ-PRV-010`):** No MRU file lists, no operation logs of user filenames, no continuous folder monitoring, and zero background processes after application closure.
-3. **File Safety by Default (`REQ-SAF-001` – `REQ-SAF-009`):** Original files are opened strictly `READ`-only and never overwritten automatically. Risky operations run on staged working copies with mandatory guardrails against Zip Slip, decompression bombs, XXE, and resource exhaustion.
-4. **Transient Password Handling (`REQ-SAF-010`):** Passwords are held only in zeroizable memory (`TransientSecret` `char[]` / `byte[]`) for the duration of a single operation and wiped immediately in `finally` blocks.
-5. **Four Unified Installation Profiles (`REQ-INS-001` – `REQ-INS-006`):** Basic, Pro, Master, and Customized profiles installing from a single unified architecture with an In-App Module Manager and crash-recoverable atomic rollback.
+| Subproject Path | JPMS Module Name | Phase | Description |
+| :--- | :--- | :--- | :--- |
+| [`sdk/convertit-sdk-api`](sdk/convertit-sdk-api) | `org.convertit.sdk.api` | `Impl-1` | Core SPI contracts (`ConvertItModuleProvider`, `SupportLevel`, `OptionDescriptor<T>`, `InputSource`, `StagingOutputSink`, `TransientSecret`, `OperationResult`) |
+| [`ui/convertit-ui-shell`](ui/convertit-ui-shell) | `org.convertit.ui.shell` | `Impl-2` | Multi-Window Workspace Manager, Searchable Operation Catalogue, 8-Stage Pipeline Controller, Theme Engine, Offline Help & Sanitized Diagnostics |
+| [`core/convertit-core-services`](core/convertit-core-services) | `org.convertit.core.services` | `Impl-3` | Zero-History Storage, Atomic Relocation, Read-Only VFS, NTFS User-ACL Scratch, Zip-Slip/Bomb `GuardedStagingOutputSink`, Magic-Byte Detector & Virtual-Thread `JobOrchestratorService` |
+| [`core/convertit-core-security`](core/convertit-core-security) | `org.convertit.core.security` | `Impl-4` | 4-Stage **Ed25519** `.citmod` Package & Catalogue Verifier, SHA-256 Per-Entry Validator, Key Rotation & `RevocationList` |
+| [`core/convertit-worker-host`](core/convertit-worker-host) | `org.convertit.core.worker` | `Impl-4` | Lazy Module Lifecycle State Machine, `CIT1` Length-Prefixed Binary IPC over `AF_UNIX`, and `IsolatedWorkerSupervisor` Crash Containment |
+| [`sdk/convertit-module-sdk-test`](sdk/convertit-module-sdk-test) | `org.convertit.sdk.test` | `Impl-4` | 7-Point Automated `ModuleContractTestHarness` required for all official modules |
+| [`packaging/convertit-packaging-resolver`](packaging/convertit-packaging-resolver) | `org.convertit.packaging.resolver` | `Impl-5` | Shared Dependency DAG Resolver, Per-Volume Disk-Space Gate, Journaled Atomic Rollback Transaction Engine & In-App Module Manager |
+| [`packaging/convertit-installer-bootstrapper`](packaging/convertit-installer-bootstrapper) | `org.convertit.packaging.installer` | `Impl-5` | 4-Profile Native Installer Bootstrapper (`BASIC`, `PRO`, `MASTER`, `CUSTOMIZED`), Official 34-Package Catalogue Seeder, Explorer Hooks & Clean Uninstaller |
+| [`modules/convertit-modules-basic`](modules/convertit-modules-basic) | `org.convertit.modules.basic` | `Impl-6` | 4 Basic Shared Engines (`pdf`, `office`, `crypto`, `archive.native`) + 6 `BASIC` Profile Domain Modules |
+| [`modules/convertit-modules-pro`](modules/convertit-modules-pro) | `org.convertit.modules.pro` | `Impl-7` | 3 Pro Shared Engines (`image`, `media.native`, `ocr.native`) + 10 `PRO` Profile Domain Modules |
+| [`modules/convertit-modules-master-dev`](modules/convertit-modules-master-dev) | `org.convertit.modules.master.dev` | `Impl-8` | 4 `MASTER` Part 1 Modules (`mod.binary.inspect`, `mod.db.inspect`, `mod.dev.utilities`, `mod.archive.diskimage`) |
+| [`modules/convertit-modules-master-specialist`](modules/convertit-modules-master-specialist) | `org.convertit.modules.master.specialist` | `Impl-9` | 4 `MASTER` Part 2 Specialist Modules (`mod.cad.3d`, `mod.gis.geospatial`, `mod.sci.specialist`, `mod.recovery.carver`) + 2 Opt-In `BETA` Modules |
+| [`tests/convertit-release-verification`](tests/convertit-release-verification) | `org.convertit.tests.release` | `Impl-10` | Master Release v1.0.0 Verification Suite executing all 6 CI/CD Gates (Forbidden API Scan, 34-Package Ed25519 Signing, 1,000-Iteration Fuzzing, 50 GB Sparse Streaming under 1 GB Heap, and Canary Privacy Forensics Audit) |
 
 ---
 
 ## 3. Authoritative Technical Specification Suite (`docs/`)
 
 All 14 architectural, requirements, security, testing, and implementation governance documents are located in [`docs/`](docs/):
-
-| Doc # | Document File | Description | Status |
-| :--- | :--- | :--- | :--- |
-| **Doc 0** | [`docs/00-Requirements-Traceability-Matrix.md`](docs/00-Requirements-Traceability-Matrix.md) | Authoritative Requirements Traceability Matrix (Q1–Q186 domains, contradiction resolutions, and `UDP-001`–`UDP-006` proposals) | **Complete** |
-| **Doc 1** | [`docs/01-Project-Audit-Report.md`](docs/01-Project-Audit-Report.md) | Empirical repository, codebase, documentation, and missing-artifact audit report | **Complete** |
-| **Doc 2** | [`docs/02-Master-Software-Requirements-Specification.md`](docs/02-Master-Software-Requirements-Specification.md) | Consolidated Master SRS (Functional, Non-Functional, Privacy, Security, UI, Installer, Modules) | **Complete** |
-| **Doc 3** | [`docs/03-Complete-System-Architecture.md`](docs/03-Complete-System-Architecture.md) | 5-Layer system architecture, core services, dual-mode isolation, IPC, and application lifecycle | **Complete** |
-| **Doc 4** | [`docs/04-Core-API-and-Module-SDK-Specification.md`](docs/04-Core-API-and-Module-SDK-Specification.md) | Java 21 SPI interfaces, `.citmod` manifest schema, declarative options, job/result models, and `ModuleContractTestHarness` | **Complete** |
-| **Doc 5** | [`docs/05-Installer-and-Module-Management-Specification.md`](docs/05-Installer-and-Module-Management-Specification.md) | Four installation profiles, bootstrapper, dependency DAG resolver, disk-space gate, rollback journal, and Module Manager | **Complete** |
-| **Doc 6** | [`docs/06-Module-Dependency-and-Compatibility-Matrix.md`](docs/06-Module-Dependency-and-Compatibility-Matrix.md) | Complete catalogue of 8 Shared Engines and 26 Domain Modules, dependencies, size tiers, and Format Support Matrix | **Complete** |
-| **Doc 7** | [`docs/07-Storage-and-Configuration-Architecture.md`](docs/07-Storage-and-Configuration-Architecture.md) | AppData layout, verified package cache, NTFS user-ACL scratch staging, `.citflow` templates, relocation, and zero-history schemas | **Complete** |
-| **Doc 8** | [`docs/08-Security-and-Privacy-Architecture.md`](docs/08-Security-and-Privacy-Architecture.md) | STRIDE threat model, Windows Win32 Job Object worker sandbox, Ed25519 signing/revocation, parser guardrails, and Canary Privacy Gate | **Complete** |
-| **Doc 9** | [`docs/09-Windows-Compatibility-and-Integration-Specification.md`](docs/09-Windows-Compatibility-and-Integration-Specification.md) | Windows 10/11 matrix, x64/ARM64/32-bit evaluation, `jlink`/`jpackage` runtime, Per-User vs. System-Wide install, and Explorer integration | **Complete** |
-| **Doc 10** | [`docs/10-Testing-QA-and-Release-Strategy.md`](docs/10-Testing-QA-and-Release-Strategy.md) | 14 testing disciplines, TestFX GUI, Jazzer fuzzing, 50 GB stress suite, format fixture corpus, and 6 CI/CD release gates | **Complete** |
-| **Doc 11** | [`docs/11-Antigravity-Agent-Instructions.md`](docs/11-Antigravity-Agent-Instructions.md) | 8 specialized AI engineering agent roles, directory ownership matrix, veto authorities, and conflict resolution rules | **Complete** |
-| **Doc 12** | [`docs/12-Implementation-Roadmap.md`](docs/12-Implementation-Roadmap.md) | 10-Phase incremental engineering roadmap (`Impl-1` through `Impl-10`) with prerequisites and measurable completion gates | **Complete** |
-| **Doc 13** | [`docs/13-Final-Consistency-Audit-and-Readiness-Report.md`](docs/13-Final-Consistency-Audit-and-Readiness-Report.md) | 14-point cross-document consistency audit, requirements coverage verification, and implementation readiness sign-off report | **Complete** |
+- [`docs/00-Requirements-Traceability-Matrix.md`](docs/00-Requirements-Traceability-Matrix.md)
+- [`docs/01-Project-Audit-Report.md`](docs/01-Project-Audit-Report.md)
+- [`docs/02-Master-Software-Requirements-Specification.md`](docs/02-Master-Software-Requirements-Specification.md)
+- [`docs/03-Complete-System-Architecture.md`](docs/03-Complete-System-Architecture.md)
+- [`docs/04-Core-API-and-Module-SDK-Specification.md`](docs/04-Core-API-and-Module-SDK-Specification.md)
+- [`docs/05-Installer-and-Module-Management-Specification.md`](docs/05-Installer-and-Module-Management-Specification.md)
+- [`docs/06-Module-Dependency-and-Compatibility-Matrix.md`](docs/06-Module-Dependency-and-Compatibility-Matrix.md)
+- [`docs/07-Storage-and-Configuration-Architecture.md`](docs/07-Storage-and-Configuration-Architecture.md)
+- [`docs/08-Security-and-Privacy-Architecture.md`](docs/08-Security-and-Privacy-Architecture.md)
+- [`docs/09-Windows-Compatibility-and-Integration-Specification.md`](docs/09-Windows-Compatibility-and-Integration-Specification.md)
+- [`docs/10-Testing-QA-and-Release-Strategy.md`](docs/10-Testing-QA-and-Release-Strategy.md)
+- [`docs/11-Antigravity-Agent-Instructions.md`](docs/11-Antigravity-Agent-Instructions.md)
+- [`docs/12-Implementation-Roadmap.md`](docs/12-Implementation-Roadmap.md)
+- [`docs/13-Final-Consistency-Audit-and-Readiness-Report.md`](docs/13-Final-Consistency-Audit-and-Readiness-Report.md)

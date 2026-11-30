@@ -41,3 +41,6 @@ include(":modules:convertit-modules-master-dev")
 
 // Specialist CAD, GIS, 3D, Scientific, Recovery & Beta Modules — MASTER Part 2 (Phase Impl-9)
 include(":modules:convertit-modules-master-specialist")
+
+// Release v1.0.0 Verification, Fuzzing, 50GB Stress Suite & Canary Privacy Forensics Gate (Phase Impl-10)
+include(":tests:convertit-release-verification")

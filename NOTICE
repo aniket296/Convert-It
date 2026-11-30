@@ -1,0 +1,28 @@
+Apache Convert It — Offline-First Windows Document Toolkit & Universal File Extractor
+Copyright 2026 Convert It Project Contributors
+
+This product includes software developed under the Apache License, Version 2.0
+(http://www.apache.org/licenses/LICENSE-2.0).
+
+================================================================================
+THIRD-PARTY COMPONENT & SHARED ENGINE LICENSE ATTRIBUTION SUMMARY (REQ-FND-009)
+================================================================================
+
+1. Java 21 LTS & OpenJFX 21+ Runtime (Custom jlink Minimal Image)
+   - License: GPL v2 with Classpath Exception (CPE) — Permitted for dynamic runtime bundling.
+
+2. Shared Engine Foundations (Apache License 2.0 / MIT / BSD Compatible):
+   - Apache PDFBox 3.0.x, FontBox, XmpBox, Preflight (Apache-2.0)
+   - Apache POI 5.3.x & Apache Commons Compress (Apache-2.0)
+   - BouncyCastle Cryptographic Provider (MIT License)
+   - SQLite-JDBC (Apache-2.0) & Jackcess (Apache-2.0)
+   - AtlantaFX & Ikonli Icon Packs (MIT / Apache-2.0)
+   - Jackson JSON/YAML/TOML Processor (Apache-2.0)
+   - Tesseract 5 Isolated OCR Worker (Apache-2.0)
+   - 7-Zip / LibArchive Isolated Worker (LGPL-2.1 / BSD-2-Clause via Isolated OS Process IPC)
+   - FFmpeg Isolated Audio/Video Worker (LGPL-2.1+ via Isolated OS Process IPC)
+
+STRICT COMPLIANCE ATTESTATION:
+- Zero viral GPL/AGPL libraries are linked into the Core Application or Pure-Java Module layers.
+- Proprietary RAR archive creation is excluded (extract-only per UDP-006) to preserve 100% Apache-2.0 compliance.
+- Zero telemetry SDKs, zero analytics frameworks, and zero embedded or external AI/LLM inference libraries are included.
