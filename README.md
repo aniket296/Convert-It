@@ -40,7 +40,7 @@
 
 ## 3. Authoritative Technical Specification Suite (`docs/`)
 
-All 14 architectural, requirements, security, testing, and implementation governance documents are located in [`docs/`](docs/):
+All 14 architectural, requirements, security, testing, and implementation governance documents — plus the Gemini AI Agent Knowledge Transfer guide — are located in [`docs/`](docs/):
 - [`docs/00-Requirements-Traceability-Matrix.md`](docs/00-Requirements-Traceability-Matrix.md)
 - [`docs/01-Project-Audit-Report.md`](docs/01-Project-Audit-Report.md)
 - [`docs/02-Master-Software-Requirements-Specification.md`](docs/02-Master-Software-Requirements-Specification.md)
@@ -55,3 +55,4 @@ All 14 architectural, requirements, security, testing, and implementation govern
 - [`docs/11-Antigravity-Agent-Instructions.md`](docs/11-Antigravity-Agent-Instructions.md)
 - [`docs/12-Implementation-Roadmap.md`](docs/12-Implementation-Roadmap.md)
 - [`docs/13-Final-Consistency-Audit-and-Readiness-Report.md`](docs/13-Final-Consistency-Audit-and-Readiness-Report.md)
+- [`docs/14-Gemini-AI-Agent-Knowledge-Transfer.md`](docs/14-Gemini-AI-Agent-Knowledge-Transfer.md) *(AI Agent Onboarding & Handoff Guide)*
