@@ -41,6 +41,11 @@ Desktop.ini
 *.swp
 *~
 
+# Python Virtual Environment & Cache
+.venv/
+__pycache__/
+*.pyc
+
 # Local Test Staging & Keys
 *.pem
 *.key

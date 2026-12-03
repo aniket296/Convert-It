@@ -3,7 +3,7 @@
 **Status:** Release v1.0.0 Baseline Implemented & Verified (`Docs 00–13` + `Phases Impl-1 through Impl-10` Complete)  
 **License:** Apache License 2.0 ([`LICENSE`](LICENSE), [`NOTICE`](NOTICE))  
 **Target Platform:** Windows 10 (22H2+) / Windows 11 (`win-x64` Tier-1 Mandatory; `win-arm64` Tier-2 Supported; 32-bit `win-x86` Formally Unsupported)  
-**Technology Stack:** Java 21 LTS (JPMS Modules, Virtual Threads, Records, Sealed Hierarchies), JavaFX 21+, Gradle 8.x (Kotlin DSL), `jlink` / `jpackage` custom minimal runtime  
+**Technology Stack:** Java 21 LTS Headless Backend (13 JPMS Modules, Virtual Threads, Records, Sealed Hierarchies, NDJSON stdin/stdout RPC Bridge) + Python 3.10+ / **PySide6** Plain Desktop Frontend, Gradle 8.x (Kotlin DSL)  
 
 ---
 
@@ -23,7 +23,8 @@
 | Subproject Path | JPMS Module Name | Phase | Description |
 | :--- | :--- | :--- | :--- |
 | [`sdk/convertit-sdk-api`](sdk/convertit-sdk-api) | `org.convertit.sdk.api` | `Impl-1` | Core SPI contracts (`ConvertItModuleProvider`, `SupportLevel`, `OptionDescriptor<T>`, `InputSource`, `StagingOutputSink`, `TransientSecret`, `OperationResult`) |
-| [`ui/convertit-ui-shell`](ui/convertit-ui-shell) | `org.convertit.ui.shell` | `Impl-2` | Multi-Window Workspace Manager, Searchable Operation Catalogue, 8-Stage Pipeline Controller, Theme Engine, Offline Help & Sanitized Diagnostics |
+| [`ui/convertit-ui-shell`](ui/convertit-ui-shell) | `org.convertit.ui.shell` | `Impl-2` | Headless NDJSON stdin/stdout Bridge (`HeadlessJsonBridge`), `ConvertItShellLauncher`, Operation Catalogue, 8-Stage Pipeline Controller, Declarative Option Model, Offline Help & Sanitized Diagnostics (zero Swing) |
+| [`ui-python`](ui-python) | *Python / PySide6* | `Frontend` | Plain, flat Windows desktop frontend (`main.py`, `bridge/java_bridge.py`, `views/{profile_setup_view,home_view,workbench_view}.py`) + E2E bridge tests (`tests/test_e2e_bridge.py`) |
 | [`core/convertit-core-services`](core/convertit-core-services) | `org.convertit.core.services` | `Impl-3` | Zero-History Storage, Atomic Relocation, Read-Only VFS, NTFS User-ACL Scratch, Zip-Slip/Bomb `GuardedStagingOutputSink`, Magic-Byte Detector & Virtual-Thread `JobOrchestratorService` |
 | [`core/convertit-core-security`](core/convertit-core-security) | `org.convertit.core.security` | `Impl-4` | 4-Stage **Ed25519** `.citmod` Package & Catalogue Verifier, SHA-256 Per-Entry Validator, Key Rotation & `RevocationList` |
 | [`core/convertit-worker-host`](core/convertit-worker-host) | `org.convertit.core.worker` | `Impl-4` | Lazy Module Lifecycle State Machine, `CIT1` Length-Prefixed Binary IPC over `AF_UNIX`, and `IsolatedWorkerSupervisor` Crash Containment |
@@ -38,7 +39,25 @@
 
 ---
 
-## 3. Authoritative Technical Specification Suite (`docs/`)
+## 3. Running & Verifying Locally (Windows PowerShell)
+
+```powershell
+# Launch desktop app (auto-compiles Java 21 backend, sets up .venv + PySide6, starts PySide6 frontend)
+.\run-convert-it.ps1
+
+# Clean rebuild + all 6 CI/CD Release Gates
+.\run-convert-it.ps1 --rebuild --verify-release-gates
+
+# Headless Java backend launch smoke check (30 live operations across 26 modules, zero Swing)
+.\run-convert-it.ps1 --verify-launch
+
+# End-to-End Python <-> Java NDJSON bridge integration tests
+.\run-convert-it.ps1 --verify-e2e
+```
+
+---
+
+## 4. Authoritative Technical Specification Suite (`docs/`)
 
 All 14 architectural, requirements, security, testing, and implementation governance documents — plus the Gemini AI Agent Knowledge Transfer guide — are located in [`docs/`](docs/):
 - [`docs/00-Requirements-Traceability-Matrix.md`](docs/00-Requirements-Traceability-Matrix.md)

@@ -1,4 +1,4 @@
-﻿# Convert It v1.0.0 — Native Windows Distribution & Installer Builder
+# Convert It v1.0.0 — Native Windows Distribution & Installer Builder
 # Produces standalone native Windows executables in .\distribution\ using jar + jlink + jpackage.
 $ErrorActionPreference = "Stop"
 $env:CLASSPATH = ""
@@ -111,7 +111,7 @@ New-Item -ItemType Directory -Force -Path $distDir | Out-Null
     --dest $distDir `
     --runtime-image $runtimeDir `
     --module-path $jarDir `
-    --module "org.convertit.ui.shell/org.convertit.ui.shell.window.ConvertItDesktopWorkbenchFrame" `
+    --module "org.convertit.ui.shell/org.convertit.ui.shell.ConvertItShellLauncher" `
     --java-options "-Xmx1024m" `
     --java-options "-Dfile.encoding=UTF-8"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

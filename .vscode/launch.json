@@ -3,9 +3,10 @@
   "configurations": [
     {
       "type": "java",
-      "name": "Launch Convert It Desktop Workbench",
+      "name": "Launch Convert It Headless Backend (--verify-launch)",
       "request": "launch",
-      "mainClass": "org.convertit.ui.shell/org.convertit.ui.shell.window.ConvertItDesktopWorkbenchFrame",
+      "mainClass": "org.convertit.ui.shell/org.convertit.ui.shell.ConvertItShellLauncher",
+      "args": "--verify-launch",
       "projectName": "convertit-ui-shell",
       "vmArgs": "-Xmx1024m -Dfile.encoding=UTF-8"
     },
