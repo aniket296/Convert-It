@@ -1,6 +1,7 @@
 # Gradle & Build Outputs
 .gradle/
 build/
+distribution/
 out/
 target/
 !gradle/wrapper/gradle-wrapper.jar
