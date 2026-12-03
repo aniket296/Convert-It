@@ -152,7 +152,7 @@ public final class OperationCatalogueService {
 
         registerOperation(new CatalogueOperationItem(
                 new OperationDescriptor(
-                        "op.pdf.redact",
+                        "op.pdf.true_redact_sanitize",
                         "org.convertit.mod.pdf.security",
                         "True Content Redaction & Metadata Sanitizer",
                         "Permanently remove sensitive text glyphs, image regions, XMP metadata, and embedded JS.",
@@ -220,7 +220,7 @@ public final class OperationCatalogueService {
 
         registerOperation(new CatalogueOperationItem(
                 new OperationDescriptor(
-                        "op.office.docx_to_pdf",
+                        "op.office.word_convert",
                         "org.convertit.mod.office.word",
                         "Convert Word (DOCX) to PDF / Markdown",
                         "Convert DOCX documents to PDF or AI-ready structured Markdown locally.",
@@ -254,7 +254,7 @@ public final class OperationCatalogueService {
 
         registerOperation(new CatalogueOperationItem(
                 new OperationDescriptor(
-                        "op.sci.dicom_anonymize",
+                        "op.sci.dicom_anonymize_and_inspect",
                         "org.convertit.mod.sci.specialist",
                         "DICOM Medical Inspector & PHI Anonymizer",
                         "Inspect DICOM tags, export image frames, or strip patient PHI tags per DICOM PS3.15.",

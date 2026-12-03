@@ -96,7 +96,7 @@ public final class ReleaseV1VerificationSuite {
     }
 
     public static void main(String[] args) throws Exception {
-        Path projectRoot = Path.of("d:\\projects\\Convert It").toAbsolutePath().normalize();
+        Path projectRoot = resolveProjectRoot();
         Path tempRoot = Files.createTempDirectory("convertit-release-v1-gate-");
         try {
             runGate1StaticForbiddenApiAndLicenseAudit(projectRoot);
@@ -118,6 +118,30 @@ public final class ReleaseV1VerificationSuite {
         } finally {
             ZeroHistoryConfigurationService.deleteRecursively(tempRoot);
         }
+    }
+
+    /**
+     * Resolves the Convert It repository root dynamically using {@code -Dconvertit.project.root}
+     * or by walking up from the current working directory until {@code settings.gradle.kts} is found.
+     */
+    public static Path resolveProjectRoot() {
+        String configured = System.getProperty("convertit.project.root");
+        Path start = (configured != null && !configured.isBlank())
+                ? Path.of(configured).toAbsolutePath().normalize()
+                : Path.of("").toAbsolutePath().normalize();
+
+        Path current = start;
+        while (current != null) {
+            if (Files.isRegularFile(current.resolve("settings.gradle.kts"))) {
+                return current;
+            }
+            current = current.getParent();
+        }
+        throw new IllegalStateException(
+                "Unable to locate Convert It repository root (settings.gradle.kts not found in '"
+                        + start + "' or any parent directory). Run from the repository directory or pass "
+                        + "-Dconvertit.project.root=<path>."
+        );
     }
 
     // =========================================================================================

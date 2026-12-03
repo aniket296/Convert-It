@@ -79,8 +79,8 @@ public final class UiShellSelfCheckRunner {
     private static void verifyEightStagePipelineAndCollisionSafety() throws Exception {
         OperationCatalogueService catalogue = new OperationCatalogueService();
         catalogue.seedDefaultCatalogueMetadata();
-        CatalogueOperationItem redactOp = catalogue.findById("op.pdf.redact").orElseThrow();
-        CatalogueOperationItem uninstalledOp = catalogue.findById("op.sci.dicom_anonymize").orElseThrow();
+        CatalogueOperationItem redactOp = catalogue.findById("op.pdf.true_redact_sanitize").orElseThrow();
+        CatalogueOperationItem uninstalledOp = catalogue.findById("op.sci.dicom_anonymize_and_inspect").orElseThrow();
 
         try (EightStagePipelineController pipeline = new EightStagePipelineController()) {
             expectThrows(IllegalStateException.class, () -> pipeline.selectOperation(uninstalledOp));
@@ -145,7 +145,7 @@ public final class UiShellSelfCheckRunner {
 
     private static void verifyContextualHelpAndSanitizedDiagnostics() {
         try (ConvertItShellLauncher shell = new ConvertItShellLauncher()) {
-            CatalogueOperationItem docxOp = shell.catalogueService().findById("op.office.docx_to_pdf").orElseThrow();
+            CatalogueOperationItem docxOp = shell.catalogueService().findById("op.office.word_convert").orElseThrow();
             String helpMd = shell.helpService().renderOperationHelpMarkdown(docxOp);
             check(helpMd.contains("Supported with Limitations"), "Help missing support level badge");
             check(helpMd.contains("REQ-SAF-008"), "Help missing non-antivirus disclosure");

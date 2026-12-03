@@ -1,38 +1,127 @@
-# Convert It v1.0.0 — Desktop Workbench & Release Gate Launcher
+﻿# Convert It v1.0.0 — Desktop Workbench & Release Gate Launcher
 $ErrorActionPreference = "Stop"
 $env:CLASSPATH = ""
 $r = Split-Path -Parent $MyInvocation.MyCommand.Path
 $b = "$r\build\runtime-modules"
-$javac = "C:\Program Files\Java\jdk-24\bin\javac.exe"
-$java = "C:\Program Files\Java\jdk-24\bin\java.exe"
+$stampFile = "$b\rel\org\convertit\tests\release\ReleaseV1VerificationSuite.class"
 
-if (-not (Test-Path "$b\rel\org\convertit\tests\release\ReleaseV1VerificationSuite.class")) {
-    Write-Host "Compiling Convert It v1.0.0 (13 JPMS Modules)..." -ForegroundColor Cyan
+function Get-JavaMajorVersion([string]$javacExe) {
+    if (-not (Test-Path $javacExe)) { return 0 }
+    try {
+        $verOut = (& $javacExe -version 2>&1 | Out-String).Trim()
+        if ($verOut -match 'javac\s+(\d+)') {
+            return [int]$Matches[1]
+        }
+    } catch {
+        return 0
+    }
+    return 0
+}
+
+function Resolve-Jdk21Toolchain {
+    $candidates = New-Object System.Collections.Generic.List[string]
+    if (-not [string]::IsNullOrWhiteSpace($env:CONVERTIT_JDK_HOME)) {
+        $candidates.Add((Join-Path $env:CONVERTIT_JDK_HOME "bin"))
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:JAVA_HOME)) {
+        $candidates.Add((Join-Path $env:JAVA_HOME "bin"))
+    }
+    if (Test-Path "C:\Program Files\Java\jdk-24\bin") {
+        $candidates.Add("C:\Program Files\Java\jdk-24\bin")
+    }
+    $pathJavac = Get-Command javac -ErrorAction SilentlyContinue
+    if ($null -ne $pathJavac -and -not [string]::IsNullOrWhiteSpace($pathJavac.Source)) {
+        $candidates.Add((Split-Path -Parent $pathJavac.Source))
+    }
+
+    foreach ($binDir in $candidates) {
+        $jc = Join-Path $binDir "javac.exe"
+        $jv = Join-Path $binDir "java.exe"
+        if ((Test-Path $jc) -and (Test-Path $jv)) {
+            $major = Get-JavaMajorVersion $jc
+            if ($major -ge 21) {
+                return @{ Javac = $jc; Java = $jv; Major = $major }
+            }
+        }
+    }
+
+    throw "No Java 21+ JDK found. Set CONVERTIT_JDK_HOME or JAVA_HOME to a JDK 21+ installation (or ensure Java 21+ javac is on PATH)."
+}
+
+$forceRebuild = $false
+$verifyReleaseGates = $false
+$forwardArgs = New-Object System.Collections.Generic.List[string]
+
+foreach ($arg in $args) {
+    if ($arg -eq "--rebuild" -or $arg -eq "-Rebuild") {
+        $forceRebuild = $true
+    } elseif ($arg -eq "--verify-release-gates") {
+        $verifyReleaseGates = $true
+    } else {
+        $forwardArgs.Add($arg)
+    }
+}
+
+$jdk = Resolve-Jdk21Toolchain
+$javac = $jdk.Javac
+$java = $jdk.Java
+
+$needsCompile = $forceRebuild -or (-not (Test-Path $stampFile))
+if (-not $needsCompile) {
+    $stampTimeUtc = (Get-Item $stampFile).LastWriteTimeUtc
+    $newerJava = Get-ChildItem -Path $r -Recurse -Filter "*.java" |
+        Where-Object { $_.FullName -notmatch '\\build\\' -and $_.LastWriteTimeUtc -gt $stampTimeUtc } |
+        Select-Object -First 1
+    if ($null -ne $newerJava) {
+        Write-Host "Detected modified Java sources; triggering clean rebuild..." -ForegroundColor Yellow
+        $needsCompile = $true
+    }
+}
+
+if ($needsCompile) {
+    if (Test-Path $b) {
+        Remove-Item -Recurse -Force $b
+    }
+    Write-Host "Compiling Convert It v1.0.0 (13 JPMS Modules, JDK $($jdk.Major) --release 21)..." -ForegroundColor Cyan
     New-Item -ItemType Directory -Force -Path "$b\sdk","$b\core-sec","$b\core-svc","$b\worker","$b\sdk-test","$b\pkg-res","$b\pkg-inst","$b\mod-basic","$b\mod-pro","$b\mod-dev","$b\mod-spec","$b\ui","$b\rel" | Out-Null
     function Src($p) { (Get-ChildItem -Path "$r\$p\src\main\java" -Recurse -Filter "*.java").FullName }
     & $javac --release 21 -Xlint:all,-serial -Werror -d "$b\sdk" (Src "sdk\convertit-sdk-api")
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & $javac --release 21 -Xlint:all,-serial -Werror --module-path "$b\sdk" -d "$b\core-sec" (Src "core\convertit-core-security")
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & $javac --release 21 -Xlint:all,-serial -Werror --module-path "$b\sdk" -d "$b\core-svc" (Src "core\convertit-core-services")
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & $javac --release 21 -Xlint:all,-serial -Werror --module-path "$b\sdk;$b\core-sec;$b\core-svc" -d "$b\worker" (Src "core\convertit-worker-host")
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & $javac --release 21 -Xlint:all,-serial -Werror --module-path "$b\sdk;$b\core-svc" -d "$b\sdk-test" (Src "sdk\convertit-module-sdk-test")
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & $javac --release 21 -Xlint:all,-serial -Werror --module-path "$b\sdk;$b\core-sec;$b\core-svc" -d "$b\pkg-res" (Src "packaging\convertit-packaging-resolver")
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & $javac --release 21 -Xlint:all,-serial -Werror --module-path "$b\sdk;$b\core-sec;$b\core-svc;$b\pkg-res" -d "$b\pkg-inst" (Src "packaging\convertit-installer-bootstrapper")
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & $javac --release 21 -Xlint:all,-serial -Werror --module-path "$b\sdk" -d "$b\mod-basic" (Src "modules\convertit-modules-basic")
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & $javac --release 21 -Xlint:all,-serial -Werror --module-path "$b\sdk;$b\mod-basic" -d "$b\mod-pro" (Src "modules\convertit-modules-pro")
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & $javac --release 21 -Xlint:all,-serial -Werror --module-path "$b\sdk" -d "$b\mod-dev" (Src "modules\convertit-modules-master-dev")
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & $javac --release 21 -Xlint:all,-serial -Werror --module-path "$b\sdk;$b\mod-dev" -d "$b\mod-spec" (Src "modules\convertit-modules-master-specialist")
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     $mp = "$b\sdk;$b\core-sec;$b\core-svc;$b\worker;$b\sdk-test;$b\pkg-res;$b\pkg-inst;$b\mod-basic;$b\mod-pro;$b\mod-dev;$b\mod-spec"
     & $javac --release 21 -Xlint:all,-serial -Werror --module-path $mp -d "$b\ui" (Src "ui\convertit-ui-shell")
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & $javac --release 21 -Xlint:all,-serial -Werror --module-path "$mp;$b\ui" -d "$b\rel" (Src "tests\convertit-release-verification")
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
 $fullModulePath = "$b\sdk;$b\core-sec;$b\core-svc;$b\worker;$b\sdk-test;$b\pkg-res;$b\pkg-inst;$b\mod-basic;$b\mod-pro;$b\mod-dev;$b\mod-spec;$b\ui;$b\rel"
 
-if ($args.Count -gt 0 -and $args[0] -eq "--verify-release-gates") {
+if ($verifyReleaseGates) {
     Write-Host "Running Convert It v1.0.0 6-Gate Release Verification Suite..." -ForegroundColor Cyan
     & $java -Xmx1024m --module-path $fullModulePath -m org.convertit.tests.release/org.convertit.tests.release.ReleaseV1VerificationSuite
     exit $LASTEXITCODE
 }
 
 Write-Host "Launching Convert It v1.0.0 Desktop Workbench..." -ForegroundColor Green
-& $java -Xmx1024m --module-path $fullModulePath -m org.convertit.ui.shell/org.convertit.ui.shell.window.ConvertItDesktopWorkbenchFrame $args
+& $java -Xmx1024m --module-path $fullModulePath -m org.convertit.ui.shell/org.convertit.ui.shell.window.ConvertItDesktopWorkbenchFrame @forwardArgs
+exit $LASTEXITCODE

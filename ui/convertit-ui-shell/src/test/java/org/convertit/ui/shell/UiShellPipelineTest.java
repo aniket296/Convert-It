@@ -47,9 +47,9 @@ class UiShellPipelineTest {
 
         assertThat(elapsedMs).isLessThan(50L);
         assertThat(pdfOps).extracting(i -> i.descriptor().operationId())
-                .contains("op.pdf.merge", "op.pdf.redact", "op.office.docx_to_pdf");
+                .contains("op.pdf.merge", "op.pdf.true_redact_sanitize", "op.office.word_convert");
 
-        // Uninstalled MASTER module (op.sci.dicom_anonymize) is visible when installedOnly=false, hidden when true
+        // Uninstalled MASTER module (op.sci.dicom_anonymize_and_inspect) is visible when installedOnly=false, hidden when true
         assertThat(catalogue.search("dicom", null, null, false)).hasSize(1);
         assertThat(catalogue.search("dicom", null, null, true)).isEmpty();
     }
@@ -84,7 +84,7 @@ class UiShellPipelineTest {
     void eightStagePipelineEnforcesConfirmationZeroizesPasswordAndPreventsAutomaticOverwrite(@TempDir Path tempDir) throws Exception {
         OperationCatalogueService catalogue = new OperationCatalogueService();
         catalogue.seedDefaultCatalogueMetadata();
-        CatalogueOperationItem redactOp = catalogue.findById("op.pdf.redact").orElseThrow();
+        CatalogueOperationItem redactOp = catalogue.findById("op.pdf.true_redact_sanitize").orElseThrow();
 
         try (EightStagePipelineController pipeline = new EightStagePipelineController()) {
             // Stage 1 -> Stage 2

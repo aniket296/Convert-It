@@ -4,6 +4,7 @@ import org.convertit.core.services.detection.FormatDetectionService;
 import org.convertit.core.services.orchestrator.AdaptiveResourceGovernor;
 import org.convertit.core.services.orchestrator.JobOrchestratorService;
 import org.convertit.core.services.security.TransientCredentialService;
+import org.convertit.core.services.storage.StorageLocationsConfig;
 import org.convertit.core.services.vfs.DecompressionBombPolicy;
 import org.convertit.core.services.vfs.ReadOnlyFileInputSource;
 import org.convertit.core.services.vfs.StagingAndScratchService;
@@ -197,6 +198,12 @@ public final class ConvertItDesktopWorkbenchFrame {
         if (GraphicsEnvironment.isHeadless() || (args.length > 0 && "--verify-launch".equals(args[0]))) {
             try (shell) {
                 int count = shell.catalogueService().listAll().size();
+                if (count != LIVE_HANDLERS_BY_ID.size()) {
+                    throw new IllegalStateException(
+                            "Catalogue/handler mismatch: catalogue has " + count
+                                    + " items but LIVE_HANDLERS_BY_ID has " + LIVE_HANDLERS_BY_ID.size()
+                    );
+                }
                 System.out.println("CONVERT_IT_DESKTOP_WORKBENCH_READY: Loaded " + count
                         + " live operations across all 26 modules (100% offline, zero history).");
             }
@@ -208,7 +215,7 @@ public final class ConvertItDesktopWorkbenchFrame {
         } catch (Exception ignored) {
         }
 
-        Path scratchRoot = Path.of(System.getProperty("java.io.tmpdir"), "ConvertItScratch");
+        Path scratchRoot = resolveScratchRoot();
         StagingAndScratchService scratchService = new StagingAndScratchService(scratchRoot, DecompressionBombPolicy.defaults());
         TransientCredentialService credService = new TransientCredentialService();
         JobOrchestratorService orchestrator = new JobOrchestratorService(
@@ -221,6 +228,24 @@ public final class ConvertItDesktopWorkbenchFrame {
             frame.setVisible(true);
             frame.toFront();
         });
+    }
+
+    /**
+     * Resolves the ephemeral session scratch workspace via {@link StorageLocationsConfig}
+     * ({@code %LOCALAPPDATA%\ConvertIt\Scratch}), falling back to {@code java.io.tmpdir/ConvertItScratch}
+     * only when {@code LOCALAPPDATA} is unavailable. Never persists user file paths or history.
+     */
+    static Path resolveScratchRoot() {
+        String localAppData = System.getenv("LOCALAPPDATA");
+        String roamingAppData = System.getenv("APPDATA");
+        if (localAppData != null && !localAppData.isBlank()) {
+            Path localPath = Path.of(localAppData);
+            Path roamingPath = (roamingAppData != null && !roamingAppData.isBlank())
+                    ? Path.of(roamingAppData)
+                    : localPath;
+            return StorageLocationsConfig.defaultForBaseDir(roamingPath, localPath).scratchRootPath();
+        }
+        return Path.of(System.getProperty("java.io.tmpdir"), "ConvertItScratch");
     }
 
     private static void registerAll26ModulesIntoCatalogue(ConvertItShellLauncher shell) {
@@ -379,7 +404,7 @@ public final class ConvertItDesktopWorkbenchFrame {
 
         JTextField searchField = new JTextField(20);
         searchField.setFont(new Font(FONT_UI, Font.PLAIN, 13));
-        searchField.setToolTipText("Search 33 operations by name, format (.pdf, .7z, .docx, .sqlite, .dcm, .stl), or verb...");
+        searchField.setToolTipText("Search 30 operations by name, format (.pdf, .7z, .docx, .sqlite, .dcm, .stl), or verb...");
 
         JCheckBox installedOnlyCheck = new JCheckBox("Installed Only (STABLE)", false);
         installedOnlyCheck.setOpaque(false);
@@ -947,7 +972,7 @@ public final class ConvertItDesktopWorkbenchFrame {
             }
         });
 
-        // One-Click Built-In Demo Fixture Generator so the user can test any of the 33 operations immediately!
+        // One-Click Built-In Demo Fixture Generator so the user can test any of the 30 operations immediately!
         generateSampleBtn.addActionListener(e -> {
             CatalogueOperationItem sel = selectedOperationRef[0];
             if (sel == null) return;
