@@ -125,8 +125,10 @@ class HomeView(QWidget):
     def _render_grid(self) -> None:
         while self._grid_layout.count():
             item = self._grid_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+            w = item.widget()
+            if w is not None:
+                w.setParent(None)
+                w.deleteLater()
 
         query = self._search_input.text().strip().lower()
         filtered: List[Dict[str, Any]] = []

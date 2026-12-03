@@ -138,8 +138,10 @@ class ProfileSetupView(QWidget):
         # Clear prior cards
         while self._cards_grid.count():
             item = self._cards_grid.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+            w = item.widget()
+            if w is not None:
+                w.setParent(None)
+                w.deleteLater()
         self._profile_radios.clear()
 
         profiles = data.get("profiles", [])
@@ -175,8 +177,10 @@ class ProfileSetupView(QWidget):
         # Populate Customized checkboxes
         while self._mod_list_layout.count():
             item = self._mod_list_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+            w = item.widget()
+            if w is not None:
+                w.setParent(None)
+                w.deleteLater()
         self._module_checks.clear()
         self._all_modules = list(data.get("allModules", []))
 

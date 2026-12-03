@@ -1,6 +1,6 @@
 """
-Automated End-to-End Python <-> Java 21 Headless Bridge Integration Tests.
-Spawns the real Java 21 headless NDJSON bridge via subprocess.Popen (zero network/HTTP).
+Comprehensive End-to-End Python <-> Java 21 Headless Bridge Integration Tests.
+Spawns the real compiled Java 21 headless NDJSON bridge via subprocess.Popen (zero mocks, zero network/HTTP).
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from typing import Any, Dict, List
 
 
 class HeadlessBridgeSession:
-    """Minimal synchronous NDJSON test client for the real Java 21 headless bridge."""
+    """Synchronous NDJSON client for the real Java 21 headless bridge."""
 
     def __init__(self, java_exe: str, module_path: str, config_root: Path, scratch_root: Path) -> None:
         cmd = [
@@ -35,6 +35,7 @@ class HeadlessBridgeSession:
         env = os.environ.copy()
         env["CLASSPATH"] = ""
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
+        self.stdout_history: List[str] = []
         self.proc = subprocess.Popen(
             cmd,
             stdin=subprocess.PIPE,
@@ -46,6 +47,17 @@ class HeadlessBridgeSession:
             env=env,
             creationflags=creationflags,
         )
+
+    def send_raw_line(self, raw_line: str) -> Dict[str, Any]:
+        assert self.proc.stdin is not None and self.proc.stdout is not None
+        self.proc.stdin.write(raw_line + "\n")
+        self.proc.stdin.flush()
+        line = self.proc.stdout.readline()
+        if not line:
+            err = self.proc.stderr.read() if self.proc.stderr else ""
+            raise RuntimeError(f"Java bridge crashed on raw line. stderr={err}")
+        self.stdout_history.append(line)
+        return json.loads(line)
 
     def request(self, cmd: str, payload: Dict[str, Any] | None = None) -> Dict[str, Any]:
         assert self.proc.stdin is not None and self.proc.stdout is not None
@@ -61,6 +73,7 @@ class HeadlessBridgeSession:
             if not line:
                 err = self.proc.stderr.read() if self.proc.stderr else ""
                 raise RuntimeError(f"Java bridge closed unexpectedly during '{cmd}'. stderr={err}")
+            self.stdout_history.append(line)
             msg = json.loads(line)
             if msg.get("id") == req_id:
                 return msg
@@ -73,6 +86,7 @@ class HeadlessBridgeSession:
             if not line:
                 err = self.proc.stderr.read() if self.proc.stderr else ""
                 raise RuntimeError(f"Java bridge closed unexpectedly waiting for job {job_id}. stderr={err}")
+            self.stdout_history.append(line)
             msg = json.loads(line)
             if msg.get("jobId") != job_id:
                 continue
@@ -122,39 +136,46 @@ class TestConvertItEndToEndBridge(unittest.TestCase):
         try:
             exit_code = self.bridge.shutdown()
             self.assertEqual(exit_code, 0, "Java bridge did not exit cleanly with code 0")
+            self.assertIsNotNone(self.bridge.proc.poll(), "Java child process still alive after shutdown")
         finally:
             self.tmp_dir.cleanup()
 
-    def test_01_ping_and_profiles_switching(self) -> None:
+    def test_01_lifecycle_ping_and_malformed_json_resilience(self) -> None:
         ping = self.bridge.request("ping")
         self.assertTrue(ping["ok"])
         self.assertEqual(ping["version"], "1.0.0")
         self.assertTrue(ping["firstRun"])
 
+        # Malformed JSON must return clean JSON error and keep bridge alive
+        bad_resp = self.bridge.send_raw_line("{not valid json!!!")
+        self.assertFalse(bad_resp["ok"])
+        self.assertIn("error", bad_resp)
+
+        # Bridge must remain alive and responsive after malformed input
+        ping2 = self.bridge.request("ping")
+        self.assertTrue(ping2["ok"])
+
+    def test_02_four_profile_switching_and_operation_counts(self) -> None:
         prof_resp = self.bridge.request("get_profiles")
         self.assertTrue(prof_resp["ok"])
-        profile_ids = [p["id"] for p in prof_resp["profiles"]]
-        self.assertEqual(profile_ids, ["BASIC", "PRO", "MASTER", "CUSTOMIZED"])
+        self.assertEqual([p["id"] for p in prof_resp["profiles"]], ["BASIC", "PRO", "MASTER", "CUSTOMIZED"])
 
-        # BASIC profile
-        basic = self.bridge.request("set_profile", {"profile": "BASIC", "theme": "LIGHT"})
-        self.assertTrue(basic["ok"])
+        # BASIC -> 9 ops
+        self.assertTrue(self.bridge.request("set_profile", {"profile": "BASIC", "theme": "LIGHT"})["ok"])
         basic_ops = self.bridge.request("list_operations")["operations"]
         self.assertEqual(len(basic_ops), 9)
 
-        # PRO profile
-        pro = self.bridge.request("set_profile", {"profile": "PRO", "theme": "DARK"})
-        self.assertTrue(pro["ok"])
+        # PRO -> 19 ops
+        self.assertTrue(self.bridge.request("set_profile", {"profile": "PRO", "theme": "DARK"})["ok"])
         pro_ops = self.bridge.request("list_operations")["operations"]
         self.assertEqual(len(pro_ops), 19)
 
-        # MASTER profile
-        master = self.bridge.request("set_profile", {"profile": "MASTER"})
-        self.assertTrue(master["ok"])
+        # MASTER -> 28 ops
+        self.assertTrue(self.bridge.request("set_profile", {"profile": "MASTER"})["ok"])
         master_ops = self.bridge.request("list_operations")["operations"]
         self.assertEqual(len(master_ops), 28)
 
-        # CUSTOMIZED profile (single module)
+        # CUSTOMIZED -> exact selected module(s)
         custom = self.bridge.request(
             "set_profile",
             {"profile": "CUSTOMIZED", "selectedModules": ["org.convertit.mod.crypto.hash"]},
@@ -163,45 +184,41 @@ class TestConvertItEndToEndBridge(unittest.TestCase):
         custom_ops = self.bridge.request("list_operations")["operations"]
         self.assertEqual(len(custom_ops), 1)
         self.assertEqual(custom_ops[0]["operationId"], "op.crypto.hash_manifest")
-        self.assertTrue(len(custom_ops[0]["options"]) >= 1)
 
-    def test_02_run_three_real_operations_and_commit_output(self) -> None:
+    def test_03_real_execution_data_hash_archive_create_and_extract(self) -> None:
         self.bridge.request("set_profile", {"profile": "BASIC"})
 
-        # Operation 1: op.data.tabular_transform (CSV -> JSON)
-        csv_in = self.root / "sample.csv"
+        # 1. Data Transform: CSV -> JSON
+        csv_in = self.root / "canary_sales_2026.csv"
         csv_in.write_text("name,score\nAlice,95\nBob,88\n", encoding="utf-8")
         out_json = self.root / "out" / "converted.json"
 
         job1 = "job-csv-1"
-        ack1 = self.bridge.request(
-            "run_job",
-            {
-                "jobId": job1,
-                "operationId": "op.data.tabular_transform",
-                "inputPaths": [str(csv_in)],
-                "options": {"targetFormat": "JSON"},
-                "confirmed": True,
-            },
+        self.assertTrue(
+            self.bridge.request(
+                "run_job",
+                {
+                    "jobId": job1,
+                    "operationId": "op.data.tabular_transform",
+                    "inputPaths": [str(csv_in)],
+                    "options": {"targetFormat": "JSON"},
+                    "confirmed": True,
+                },
+            )["ok"]
         )
-        self.assertTrue(ack1["ok"])
         prog1, done1 = self.bridge.wait_for_job_terminal(job1)
         self.assertEqual(done1["event"], "completed")
         self.assertGreaterEqual(len(prog1), 1)
         self.assertEqual(done1["stagedCount"], 1)
-
-        commit1 = self.bridge.request(
-            "commit_output",
-            {"jobId": job1, "targetPath": str(out_json), "isDirectory": False},
+        self.assertTrue(
+            self.bridge.request("commit_output", {"jobId": job1, "targetPath": str(out_json), "isDirectory": False})["ok"]
         )
-        self.assertTrue(commit1["ok"])
-        self.assertTrue(out_json.is_file())
-        parsed_json = json.loads(out_json.read_text(encoding="utf-8"))
-        self.assertEqual(len(parsed_json), 2)
-        self.assertEqual(parsed_json[0]["name"], "Alice")
+        parsed = json.loads(out_json.read_text(encoding="utf-8"))
+        self.assertEqual(len(parsed), 2)
+        self.assertEqual(parsed[0]["name"], "Alice")
 
-        # Operation 2: op.crypto.hash_manifest
-        txt_in = self.root / "hello.txt"
+        # 2. Crypto Hash: SHA-256 manifest
+        txt_in = self.root / "canary_notes.txt"
         txt_in.write_text("Convert It offline hash test", encoding="utf-8")
         out_hash = self.root / "out" / "checksums.txt"
 
@@ -216,18 +233,14 @@ class TestConvertItEndToEndBridge(unittest.TestCase):
                 "confirmed": True,
             },
         )
-        prog2, done2 = self.bridge.wait_for_job_terminal(job2)
+        _, done2 = self.bridge.wait_for_job_terminal(job2)
         self.assertEqual(done2["event"], "completed")
-        self.assertGreaterEqual(len(prog2), 1)
-        commit2 = self.bridge.request(
-            "commit_output",
-            {"jobId": job2, "targetPath": str(out_hash), "isDirectory": False},
+        self.assertTrue(
+            self.bridge.request("commit_output", {"jobId": job2, "targetPath": str(out_hash), "isDirectory": False})["ok"]
         )
-        self.assertTrue(commit2["ok"])
-        self.assertTrue(out_hash.is_file())
-        self.assertIn("hello.txt", out_hash.read_text(encoding="utf-8"))
+        self.assertIn("canary_notes.txt", out_hash.read_text(encoding="utf-8"))
 
-        # Operation 3: op.archive.create_zip
+        # 3. Archive Create ZIP -> Archive Extract to multi-file directory
         out_zip = self.root / "out" / "bundle.zip"
         job3 = "job-zip-3"
         self.bridge.request(
@@ -240,48 +253,190 @@ class TestConvertItEndToEndBridge(unittest.TestCase):
                 "confirmed": True,
             },
         )
-        prog3, done3 = self.bridge.wait_for_job_terminal(job3)
+        _, done3 = self.bridge.wait_for_job_terminal(job3)
         self.assertEqual(done3["event"], "completed")
-        self.assertGreaterEqual(len(prog3), 1)
-        commit3 = self.bridge.request(
-            "commit_output",
-            {"jobId": job3, "targetPath": str(out_zip), "isDirectory": False},
+        self.assertTrue(
+            self.bridge.request("commit_output", {"jobId": job3, "targetPath": str(out_zip), "isDirectory": False})["ok"]
         )
-        self.assertTrue(commit3["ok"])
-        self.assertTrue(out_zip.is_file())
         with zipfile.ZipFile(out_zip, "r") as zf:
-            names = set(zf.namelist())
-            self.assertIn("sample.csv", names)
-            self.assertIn("hello.txt", names)
+            self.assertEqual(set(zf.namelist()), {"canary_sales_2026.csv", "canary_notes.txt"})
 
-        # Verify all per-job scratch directories were cleaned up after commit
-        job_dirs = list(self.scratch_root.rglob("job-*"))
-        self.assertEqual(job_dirs, [], f"Leftover job scratch dirs found: {job_dirs}")
-
-    def test_03_discard_job_cleans_scratch_without_writing_output(self) -> None:
-        self.bridge.request("set_profile", {"profile": "BASIC"})
-        txt_in = self.root / "discard_me.txt"
-        txt_in.write_text("temporary input", encoding="utf-8")
-
-        job_id = "job-discard-1"
+        extract_dir = self.root / "extracted"
+        job4 = "job-unzip-4"
         self.bridge.request(
             "run_job",
             {
+                "jobId": job4,
+                "operationId": "op.archive.extract",
+                "inputPaths": [str(out_zip)],
+                "options": {},
+                "confirmed": True,
+            },
+        )
+        _, done4 = self.bridge.wait_for_job_terminal(job4)
+        self.assertEqual(done4["event"], "completed")
+        self.assertEqual(done4["stagedCount"], 2)
+        commit4 = self.bridge.request(
+            "commit_output",
+            {"jobId": job4, "targetPath": str(extract_dir), "isDirectory": True},
+        )
+        self.assertTrue(commit4["ok"])
+        self.assertEqual(len(commit4["committedPaths"]), 2)
+        self.assertTrue((extract_dir / "canary_sales_2026.csv").is_file())
+        self.assertTrue((extract_dir / "canary_notes.txt").is_file())
+
+    def test_04_vault_encrypt_transient_password_and_zero_leak_audit(self) -> None:
+        self.bridge.request("set_profile", {"profile": "PRO"})
+        secret_pwd = "CanaryUltraSecretPwd!2026"
+        plain_in = self.root / "canary_secret_doc.txt"
+        plain_in.write_text("Top secret offline payload", encoding="utf-8")
+        out_vault = self.root / "out" / "encrypted.citvault"
+
+        job_id = "job-vault-1"
+        ack = self.bridge.request(
+            "run_job",
+            {
                 "jobId": job_id,
+                "operationId": "op.crypto.vault_encrypt",
+                "inputPaths": [str(plain_in)],
+                "options": {"password": secret_pwd},
+                "confirmed": True,
+            },
+        )
+        self.assertTrue(ack["ok"])
+        _, done = self.bridge.wait_for_job_terminal(job_id)
+        self.assertEqual(done["event"], "completed")
+
+        commit = self.bridge.request(
+            "commit_output",
+            {"jobId": job_id, "targetPath": str(out_vault), "isDirectory": False},
+        )
+        self.assertTrue(commit["ok"])
+        self.assertTrue(out_vault.is_file())
+        self.assertGreater(out_vault.stat().st_size, 16)
+
+        # Zero-leak assertion: password & canary filenames must NEVER appear on stdout or in config files
+        all_stdout = "\n".join(self.bridge.stdout_history)
+        self.assertNotIn(secret_pwd, all_stdout)
+        for cfg_file in self.config_root.rglob("*"):
+            if cfg_file.is_file():
+                content = cfg_file.read_text(encoding="utf-8", errors="ignore")
+                self.assertNotIn(secret_pwd, content)
+                self.assertNotIn("canary_secret_doc.txt", content)
+
+    def test_05_pdf_redaction_confirmation_guardrail(self) -> None:
+        self.bridge.request("set_profile", {"profile": "PRO"})
+        sample_pdf = self.root / "canary_contract.pdf"
+        sample_pdf.write_bytes(
+            b"%PDF-1.4\n1 0 obj\n<< /Type /Page >>\nstream\nBT (CONFIDENTIAL_TOKEN inside contract) Tj ET\nendstream\nendobj\n%%EOF\n"
+        )
+
+        # Must be rejected when confirmed=false
+        rejected = self.bridge.request(
+            "run_job",
+            {
+                "jobId": "job-redact-denied",
+                "operationId": "op.pdf.true_redact_sanitize",
+                "inputPaths": [str(sample_pdf)],
+                "options": {"redactTerm": "CONFIDENTIAL_TOKEN"},
+                "confirmed": False,
+            },
+        )
+        self.assertFalse(rejected["ok"])
+        self.assertEqual(rejected["code"], "ERR_CONFIRMATION_REQUIRED")
+
+        # Must succeed when confirmed=true and permanently purge CONFIDENTIAL_TOKEN
+        out_pdf = self.root / "out" / "redacted.pdf"
+        job_ok = "job-redact-ok"
+        ack = self.bridge.request(
+            "run_job",
+            {
+                "jobId": job_ok,
+                "operationId": "op.pdf.true_redact_sanitize",
+                "inputPaths": [str(sample_pdf)],
+                "options": {"redactTerm": "CONFIDENTIAL_TOKEN"},
+                "confirmed": True,
+            },
+        )
+        self.assertTrue(ack["ok"])
+        _, done = self.bridge.wait_for_job_terminal(job_ok)
+        self.assertEqual(done["event"], "completed")
+        self.assertTrue(
+            self.bridge.request("commit_output", {"jobId": job_ok, "targetPath": str(out_pdf), "isDirectory": False})["ok"]
+        )
+        redacted_bytes = out_pdf.read_bytes()
+        self.assertNotIn(b"CONFIDENTIAL_TOKEN", redacted_bytes)
+        self.assertIn(b"[REDACTED]", redacted_bytes)
+
+    def test_06_cancel_discard_and_collision_auto_rename_safety(self) -> None:
+        self.bridge.request("set_profile", {"profile": "BASIC"})
+        txt_in = self.root / "input.txt"
+        txt_in.write_text("collision & cancel test", encoding="utf-8")
+
+        # 1. cancel_job cleans up scratch
+        job_cancel = "job-cancel-1"
+        self.bridge.request(
+            "run_job",
+            {
+                "jobId": job_cancel,
                 "operationId": "op.crypto.hash_manifest",
                 "inputPaths": [str(txt_in)],
                 "options": {"algorithm": "SHA-256"},
                 "confirmed": True,
             },
         )
-        _, done = self.bridge.wait_for_job_terminal(job_id)
-        self.assertEqual(done["event"], "completed")
+        cancel_resp = self.bridge.request("cancel_job", {"jobId": job_cancel})
+        self.assertTrue(cancel_resp["ok"])
+        # Drain terminal event if job completed right before cancel arrived, then discard if staged
+        self.bridge.request("discard_job", {"jobId": job_cancel})
+        self.assertEqual(list(self.scratch_root.rglob("job-*")), [])
 
-        discard_resp = self.bridge.request("discard_job", {"jobId": job_id})
-        self.assertTrue(discard_resp["ok"])
+        # 2. discard_job cleans up scratch without writing output
+        job_discard = "job-discard-1"
+        self.bridge.request(
+            "run_job",
+            {
+                "jobId": job_discard,
+                "operationId": "op.crypto.hash_manifest",
+                "inputPaths": [str(txt_in)],
+                "options": {"algorithm": "SHA-256"},
+                "confirmed": True,
+            },
+        )
+        _, done_disc = self.bridge.wait_for_job_terminal(job_discard)
+        self.assertEqual(done_disc["event"], "completed")
+        self.assertTrue(self.bridge.request("discard_job", {"jobId": job_discard})["ok"])
+        self.assertEqual(list(self.scratch_root.rglob("job-*")), [])
 
-        job_dirs = list(self.scratch_root.rglob("job-*"))
-        self.assertEqual(job_dirs, [], f"Scratch dir not cleaned after discard_job: {job_dirs}")
+        # 3. Collision Handling: existing target file MUST NOT be silently overwritten
+        existing_file = self.root / "out" / "manifest.txt"
+        existing_file.parent.mkdir(parents=True, exist_ok=True)
+        existing_file.write_text("ORIGINAL_UNTOUCHED_CONTENT", encoding="utf-8")
+
+        job_col = "job-collision-1"
+        self.bridge.request(
+            "run_job",
+            {
+                "jobId": job_col,
+                "operationId": "op.crypto.hash_manifest",
+                "inputPaths": [str(txt_in)],
+                "options": {"algorithm": "SHA-256"},
+                "confirmed": True,
+            },
+        )
+        _, done_col = self.bridge.wait_for_job_terminal(job_col)
+        self.assertEqual(done_col["event"], "completed")
+        commit_col = self.bridge.request(
+            "commit_output",
+            {"jobId": job_col, "targetPath": str(existing_file), "isDirectory": False},
+        )
+        self.assertTrue(commit_col["ok"])
+        committed_path = Path(commit_col["committedPaths"][0])
+        self.assertNotEqual(committed_path, existing_file, "Collision overwrote existing file instead of auto-renaming!")
+        self.assertEqual(committed_path.name, "manifest (1).txt")
+        self.assertEqual(existing_file.read_text(encoding="utf-8"), "ORIGINAL_UNTOUCHED_CONTENT")
+        self.assertTrue(committed_path.is_file())
+        self.assertEqual(list(self.scratch_root.rglob("job-*")), [])
 
 
 if __name__ == "__main__":

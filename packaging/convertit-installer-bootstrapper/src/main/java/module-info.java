@@ -4,7 +4,6 @@
  * ({@code Phase Impl-5.3 & Impl-5.4}, {@code Doc 5}, {@code Doc 9}).
  */
 module org.convertit.packaging.installer {
-    requires transitive java.desktop;
     requires transitive org.convertit.sdk.api;
     requires transitive org.convertit.core.security;
     requires transitive org.convertit.core.services;
@@ -12,6 +11,5 @@ module org.convertit.packaging.installer {
 
     exports org.convertit.packaging.installer.bootstrapper;
     exports org.convertit.packaging.installer.explorer;
-    exports org.convertit.packaging.installer.ui;
     exports org.convertit.packaging.installer.uninstall;
 }

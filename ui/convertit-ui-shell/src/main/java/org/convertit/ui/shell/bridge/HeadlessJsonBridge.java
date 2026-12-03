@@ -98,6 +98,7 @@ public final class HeadlessJsonBridge implements AutoCloseable {
     private final Map<String, OperationHandler> handlersByOpId = new LinkedHashMap<>();
     private final Map<String, JobOrchestratorService.JobHandle> activeJobHandles = new ConcurrentHashMap<>();
     private final Map<String, JobOrchestratorService.CompletedJobSession> stagedSessions = new ConcurrentHashMap<>();
+    private final Set<String> cancelledJobIds = ConcurrentHashMap.newKeySet();
 
     private volatile InstallationProfile activeProfile = InstallationProfile.PRO;
     private volatile boolean firstRun = true;
@@ -459,6 +460,12 @@ public final class HeadlessJsonBridge implements AutoCloseable {
                 JobOrchestratorService.CompletedJobSession session = handle.future().get();
                 activeJobHandles.remove(jobId);
 
+                if (cancelledJobIds.remove(jobId)) {
+                    closeQuietly(session);
+                    emitFailed(jobId, "Operation was cancelled by the user.", "");
+                    return;
+                }
+
                 OperationResult result = session.result();
                 if (result instanceof OperationResult.Success success) {
                     stagedSessions.put(jobId, session);
@@ -487,9 +494,16 @@ public final class HeadlessJsonBridge implements AutoCloseable {
 
     private void handleCancelJob(Object requestId, Map<String, Object> req) {
         String jobId = asString(req.get("jobId"), "");
+        cancelledJobIds.add(jobId);
         JobOrchestratorService.JobHandle handle = activeJobHandles.remove(jobId);
         if (handle != null) {
             handle.cancel();
+            try {
+                JobOrchestratorService.CompletedJobSession finished =
+                        handle.future().get(2, java.util.concurrent.TimeUnit.SECONDS);
+                closeQuietly(finished);
+            } catch (Exception ignored) {
+            }
         }
         JobOrchestratorService.CompletedJobSession staged = stagedSessions.remove(jobId);
         closeQuietly(staged);
@@ -522,11 +536,12 @@ public final class HeadlessJsonBridge implements AutoCloseable {
         try {
             List<Path> artifacts = session.stagedArtifactPaths();
             if (!isDirectory && artifacts.size() == 1) {
+                boolean explicitOverwrite = asBoolean(req.get("explicitOverwrite"), false);
                 Path committed = scratchService.commitStagedArtifact(
                         artifacts.get(0),
                         targetBase,
-                        false,
-                        true
+                        !explicitOverwrite,
+                        explicitOverwrite
                 );
                 committedPaths.add(committed.toString());
             } else {

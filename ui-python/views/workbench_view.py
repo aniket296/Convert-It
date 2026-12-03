@@ -318,8 +318,10 @@ class WorkbenchView(QWidget):
     def _rebuild_files_list(self) -> None:
         while self._files_layout.count():
             item = self._files_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+            w = item.widget()
+            if w is not None:
+                w.setParent(None)
+                w.deleteLater()
 
         if not self._input_paths:
             self._files_container.setVisible(False)

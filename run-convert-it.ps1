@@ -156,10 +156,16 @@ if ($verifyLaunch) {
 $pyInfo = Resolve-Python310Plus
 
 if ($verifyE2e) {
-    Write-Host "Running Python <-> Java End-to-End Bridge Integration Tests..." -ForegroundColor Cyan
+    Write-Host "Running Python <-> Java End-to-End Bridge & Offscreen PySide6 UI Tests..." -ForegroundColor Cyan
     $env:CONVERTIT_JAVA_EXE = $java
     $env:CONVERTIT_MODULE_PATH = $runtimeModulePath
-    & $pyInfo.Exe @($pyInfo.Args) -m unittest discover -s "$r\ui-python\tests" -p "test_*.py" -v
+    $env:QT_QPA_PLATFORM = "offscreen"
+    $venvPython = "$r\.venv\Scripts\python.exe"
+    if (Test-Path $venvPython) {
+        & $venvPython -m unittest discover -s "$r\ui-python\tests" -p "test_*.py" -v
+    } else {
+        & $pyInfo.Exe @($pyInfo.Args) -m unittest discover -s "$r\ui-python\tests" -p "test_*.py" -v
+    }
     exit $LASTEXITCODE
 }
 

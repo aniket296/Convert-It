@@ -21,9 +21,14 @@ class _StdoutReaderThread(QThread):
     message_received = Signal(dict)
     bridge_closed = Signal(int)
 
-    def __init__(self, process: subprocess.Popen[str]) -> None:
+    def __init__(
+        self,
+        process: subprocess.Popen[str],
+        sync_interceptor: Callable[[Dict[str, Any]], bool],
+    ) -> None:
         super().__init__()
         self._process = process
+        self._sync_interceptor = sync_interceptor
 
     def run(self) -> None:
         assert self._process.stdout is not None
@@ -35,7 +40,8 @@ class _StdoutReaderThread(QThread):
                 try:
                     msg = json.loads(line)
                     if isinstance(msg, dict):
-                        self.message_received.emit(msg)
+                        if not self._sync_interceptor(msg):
+                            self.message_received.emit(msg)
                 except json.JSONDecodeError:
                     # Ignore any stray non-JSON output on stdout
                     continue
@@ -96,10 +102,19 @@ class JavaBridgeClient(QObject):
             env=env,
             creationflags=creationflags,
         )
-        self._reader = _StdoutReaderThread(self._process)
+        self._reader = _StdoutReaderThread(self._process, self._intercept_sync_response)
         self._reader.message_received.connect(self._on_message)
         self._reader.bridge_closed.connect(self.bridge_exited.emit)
         self._reader.start()
+
+    def _intercept_sync_response(self, msg: Dict[str, Any]) -> bool:
+        """Resolves send_sync() callers directly on the reader thread so Qt main-thread calls never deadlock."""
+        req_id = msg.get("id")
+        if isinstance(req_id, str) and req_id in self._sync_events:
+            self._sync_results[req_id] = msg
+            self._sync_events.pop(req_id).set()
+            return True
+        return False
 
     def send_request(
         self,
